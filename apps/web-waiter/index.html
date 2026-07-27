@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>La Piazzetta — Sala</title>
+<style>
+  :root{ --bg:#f4f5f8; --card:#fff; --ink:#12141d; --muted:#6b7280; --line:#e6e8ef;
+    --brand:#1a1a2e; --accent:#e8590c; --bar:#2563eb; --kit:#e8590c; --green:#12805c; --red:#c0392b; --amber:#b45309;
+    --radius:14px; --shadow:0 2px 10px rgba(18,20,29,.06); }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);max-width:520px;margin:0 auto;min-height:100vh;position:relative;padding-bottom:66px}
+  header{background:var(--brand);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
+  header .logo{font-weight:800}.header .logo span{color:var(--accent)}
+  header .who{font-size:12px;opacity:.85}
+  header .spacer{flex:1}
+  .bell{position:relative;font-size:20px;cursor:pointer}
+  .bell .n{position:absolute;top:-6px;right:-8px;background:var(--accent);color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 5px}
+  main{padding:14px}
+  h2{font-size:16px;margin:4px 2px 12px}
+  .tables{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .tbl{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 10px;text-align:center;box-shadow:var(--shadow);cursor:pointer;position:relative}
+  .tbl.occ{border-color:#ffd9c9;background:#fff6f2}
+  .tbl.free .s{color:var(--green)} .tbl.occ .s{color:var(--accent)}
+  .tbl .code{font-weight:800;font-size:18px}
+  .tbl .s{font-size:11px;text-transform:uppercase;letter-spacing:.4px;margin-top:4px}
+  .tbl .meta{font-size:11px;color:var(--muted);margin-top:6px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+  .btn{border:none;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer;font-size:14px}
+  .btn.primary{background:var(--accent);color:#fff;width:100%}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .row{display:flex;gap:8px;align-items:center}
+  .between{justify-content:space-between}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .pill.bar{background:#e0ecff;color:var(--bar)} .pill.kit{background:#ffe8d6;color:var(--kit)}
+  .pill.SENT{background:#e0ecff;color:var(--bar)} .pill.IN_PREPARATION{background:#fff5e6;color:var(--amber)}
+  .pill.READY{background:#e6f6ef;color:var(--green)} .pill.SERVED{background:#eef0f4;color:var(--muted)} .pill.PAID{background:#eef0f4;color:var(--muted)}
+  .muted{color:var(--muted);font-size:13px}
+  nav{position:fixed;bottom:0;left:0;right:0;max-width:520px;margin:0 auto;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);z-index:20}
+  nav button{border:none;background:none;padding:9px 0 8px;font-size:10px;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}
+  nav button .i{font-size:19px}
+  nav button.on{color:var(--accent)}
+  /* sheet */
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;z-index:30}
+  .sheet.show{display:flex}
+  .sheet .inner{background:#fff;width:100%;max-width:520px;margin:0 auto;border-radius:18px 18px 0 0;max-height:88vh;overflow:auto;padding:16px}
+  .grip{width:40px;height:4px;background:var(--line);border-radius:4px;margin:0 auto 12px}
+  .menu-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .qty{display:flex;align-items:center;gap:10px}
+  .qty button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:16px;cursor:pointer}
+  .cats{display:flex;gap:6px;overflow:auto;padding-bottom:8px}
+  .cats button{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+  .cats button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  /* shifts */
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+  .day{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 4px}
+  .day .d{font-size:11px;color:var(--muted)} .day .h{font-weight:700;font-size:12px;margin-top:4px}
+  .day.off .h{color:var(--muted)} .day.today{border-color:var(--accent);box-shadow:0 0 0 2px #ffe1d2}
+  /* chat */
+  .chan{display:flex;gap:6px;overflow:auto;padding-bottom:10px}
+  .chan button{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+  .chan button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .msgs{display:flex;flex-direction:column;gap:8px;padding:6px 0 12px}
+  .msg{max-width:80%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.3}
+  .msg .a{font-size:11px;font-weight:700;margin-bottom:2px;opacity:.8}
+  .msg.them{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:3px}
+  .msg.me{background:var(--accent);color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+  .msg.owner .a{color:var(--accent)}
+  .msg .t{font-size:10px;opacity:.6;margin-top:3px;text-align:right}
+  .composer{position:sticky;bottom:0;background:#fff;display:flex;gap:8px;padding:10px 0 2px;border-top:1px solid var(--line)}
+  .composer input{flex:1;border:1px solid var(--line);border-radius:999px;padding:10px 14px;font-size:14px;outline:none}
+  .composer button{border:none;background:var(--accent);color:#fff;border-radius:999px;width:42px;font-size:18px;cursor:pointer}
+  .notif{display:flex;gap:10px;padding:11px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff}
+  .notif .ic{font-size:20px}
+  .notif .t{font-size:11px;color:var(--muted)}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">La <span style="color:var(--accent)">Piazzetta</span> · Sala</div>
+  <div class="spacer"></div>
+  <div class="who">Marco · Cameriere</div>
+  <div class="bell" onclick="go('notif')">🔔<span class="n" id="notifBadge">3</span></div>
+</header>
+
+<main>
+  <!-- TAVOLI -->
+  <section id="view-tables">
+    <div class="row between"><h2>Tavoli</h2><span class="muted" id="tblSummary"></span></div>
+    <div class="tables" id="tables"></div>
+  </section>
+
+  <!-- COMANDE -->
+  <section id="view-orders" class="hide">
+    <h2>Le mie comande</h2>
+    <div id="orders"></div>
+  </section>
+
+  <!-- TURNI -->
+  <section id="view-shifts" class="hide">
+    <div class="row between"><h2>Turni & orari</h2><button class="btn ghost" id="clockBtn" onclick="toggleClock()">Timbra entrata</button></div>
+    <div class="card">
+      <div class="muted" style="margin-bottom:8px">Settimana corrente</div>
+      <div class="week" id="week"></div>
+    </div>
+    <div class="card">
+      <div class="row between"><b>Monte ore settimana</b><span id="hoursTot">—</span></div>
+      <div class="muted" style="margin-top:6px">Prossimo turno: <span id="nextShift"></span></div>
+    </div>
+    <div class="card" style="border-color:#ffd9c9;background:#fff6f2">
+      <b>🔔 Notifica orari</b>
+      <div class="muted" style="margin-top:6px" id="shiftNote"></div>
+    </div>
+  </section>
+
+  <!-- CHAT -->
+  <section id="view-chat" class="hide">
+    <h2>Chat team</h2>
+    <div class="chan" id="chans"></div>
+    <div class="msgs" id="msgs"></div>
+    <div class="composer">
+      <input id="msgInput" placeholder="Messaggio al team…" onkeydown="if(event.key==='Enter')send()"/>
+      <button onclick="send()">➤</button>
+    </div>
+  </section>
+
+  <!-- NOTIFICHE -->
+  <section id="view-notif" class="hide">
+    <h2>Notifiche</h2>
+    <div id="notifs"></div>
+  </section>
+</main>
+
+<nav>
+  <button data-v="tables" class="on" onclick="go('tables')"><span class="i">🍽️</span>Tavoli</button>
+  <button data-v="orders" onclick="go('orders')"><span class="i">🧾</span>Comande</button>
+  <button data-v="shifts" onclick="go('shifts')"><span class="i">📅</span>Turni</button>
+  <button data-v="chat" onclick="go('chat')"><span class="i">💬</span>Chat</button>
+  <button data-v="notif" onclick="go('notif')"><span class="i">🔔</span>Avvisi</button>
+</nav>
+
+<!-- SHEET presa ordine -->
+<div class="sheet" id="sheet">
+  <div class="inner">
+    <div class="grip"></div>
+    <div class="row between"><h2 id="sheetTitle" style="margin:0">Tavolo</h2><button class="btn ghost" onclick="closeSheet()">Chiudi</button></div>
+    <div class="cats" id="cats" style="margin-top:12px"></div>
+    <div id="menu"></div>
+    <div class="card" style="margin-top:12px;position:sticky;bottom:0">
+      <div class="row between"><b>Totale comanda</b><b id="cartTotal">€0,00</b></div>
+      <button class="btn primary" style="margin-top:10px" onclick="sendOrder()" id="sendBtn">Invia a bar/cucina</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Aggancio API reale (waiter):
+   GET  /api/v1/orders-tables/tables
+   POST /api/v1/orders-tables/tables/:id/sessions
+   POST /api/v1/orders-tables/orders           { sessionId, clientOrderId, items:[{productId,quantity}] }
+   PATCH/api/v1/orders-tables/orders/:id/status
+   Chat/turni: richiedono i moduli backend `chat` (WebSocket) e `staff-shifts` (da costruire).
+   Presa ordine è OFFLINE-FIRST: clientOrderId per idempotenza (già supportato dal backend). */
+const euro=c=>'€'+(c/100).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+const ME='Marco';
+
+// ---- Tavoli ----
+let TABLES=[
+  {code:'1',state:'FREE'},{code:'2',state:'OCCUPIED',guests:2,since:24,tot:3600},{code:'3',state:'FREE'},
+  {code:'4',state:'OCCUPIED',guests:4,since:8,tot:8850},{code:'5',state:'FREE'},{code:'6',state:'OCCUPIED',guests:3,since:41,tot:5200},
+  {code:'7',state:'FREE'},{code:'8',state:'FREE'},{code:'D1',state:'OCCUPIED',guests:2,since:5,tot:1600},
+];
+function renderTables(){
+  document.getElementById('tables').innerHTML=TABLES.map((t,i)=>`
+    <div class="tbl ${t.state==='FREE'?'free':'occ'}" onclick="openTable(${i})">
+      <div class="code">${t.code}</div>
+      <div class="s">${t.state==='FREE'?'Libero':'Occupato'}</div>
+      ${t.state==='OCCUPIED'?`<div class="meta">${t.guests} cop · ${t.since}m<br>${euro(t.tot)}</div>`:'<div class="meta">—</div>'}
+    </div>`).join('');
+  const occ=TABLES.filter(t=>t.state==='OCCUPIED').length;
+  document.getElementById('tblSummary').textContent=`${occ}/${TABLES.length} occupati`;
+}
+
+// ---- Menu / carrello ----
+const MENU=[
+  {c:'Aperitivi',dep:'bar',items:[['Spritz',600],['Aperol Spritz',700],['Negroni',800],['Americano',700]]},
+  {c:'Bevande',dep:'bar',items:[['Coca Cola',350],['Acqua nat.',150],['Birra media',600],['Caffè',120]]},
+  {c:'Cucina',dep:'kit',items:[['Pizza Margherita',800],['Pizza Diavola',950],['Panino Piazzetta',700],['Lasagna',950],['Insalata mista',650]]},
+  {c:'Dolci',dep:'kit',items:[['Tiramisù',500],['Panna cotta',450]]},
+];
+let cart={}, curTable=-1, curCat=0;
+function openTable(i){curTable=i;curCat=0;cart={};document.getElementById('sheetTitle').textContent='Tavolo '+TABLES[i].code+(TABLES[i].state==='FREE'?' · nuovo':'');renderCats();renderMenu();updateCart();document.getElementById('sheet').classList.add('show')}
+function closeSheet(){document.getElementById('sheet').classList.remove('show')}
+function renderCats(){document.getElementById('cats').innerHTML=MENU.map((m,i)=>`<button class="${i===curCat?'on':''}" onclick="curCat=${i};renderCats();renderMenu()">${m.c}</button>`).join('')}
+function renderMenu(){const m=MENU[curCat];document.getElementById('menu').innerHTML=m.items.map(([n,p])=>{const k=n;const q=cart[k]?.q||0;return `
+  <div class="menu-item"><div><div>${n} <span class="pill ${m.dep}">${m.dep==='bar'?'Bar':'Cucina'}</span></div><div class="muted">${euro(p)}</div></div>
+    <div class="qty"><button onclick="chg('${k}',${p},'${m.dep}',-1)">−</button><span>${q}</span><button onclick="chg('${k}',${p},'${m.dep}',1)">＋</button></div>
+  </div>`}).join('')}
+function chg(k,p,dep,d){const it=cart[k]||{q:0,p,dep,name:k};it.q=Math.max(0,it.q+d);if(it.q===0)delete cart[k];else cart[k]=it;renderMenu();updateCart()}
+function updateCart(){const tot=Object.values(cart).reduce((s,x)=>s+x.p*x.q,0);document.getElementById('cartTotal').textContent=euro(tot);const n=Object.values(cart).reduce((s,x)=>s+x.q,0);document.getElementById('sendBtn').textContent=n?`Invia ${n} articoli a bar/cucina`:'Invia a bar/cucina';document.getElementById('sendBtn').disabled=!n;document.getElementById('sendBtn').style.opacity=n?1:.5}
+
+let MYORDERS=[
+  {id:'o1',table:'2',status:'IN_PREPARATION',items:[['Caffè',2,'bar'],['Cornetto',1,'kit']],tot:840,at:6},
+  {id:'o4',table:'4',status:'READY',items:[['Spritz',2,'bar']],tot:1200,at:3},
+];
+function sendOrder(){
+  const items=Object.values(cart);if(!items.length)return;
+  const t=TABLES[curTable];if(t.state==='FREE'){t.state='OCCUPIED';t.guests=2;t.since=0;t.tot=0}
+  const tot=items.reduce((s,x)=>s+x.p*x.q,0);t.tot+=tot;
+  MYORDERS.unshift({id:'o'+Date.now(),table:t.code,status:'SENT',items:items.map(x=>[x.name,x.q,x.dep]),tot,at:0});
+  closeSheet();renderTables();renderOrders();go('orders');
+  toast('Comanda inviata al Tavolo '+t.code);
+}
+function renderOrders(){
+  document.getElementById('orders').innerHTML=MYORDERS.length?MYORDERS.map(o=>`
+    <div class="card"><div class="row between"><b>Tavolo ${o.table}</b><span class="pill ${o.status}">${({SENT:'Inviato',IN_PREPARATION:'In prep.',READY:'Pronto',SERVED:'Servito',PAID:'Pagato'})[o.status]}</span></div>
+      <div class="muted" style="margin:8px 0">${o.items.map(([n,q,d])=>`${q}× ${n}`).join(' · ')}</div>
+      <div class="row between"><b>${euro(o.tot)}</b><div class="row">
+        ${o.status==='READY'?`<button class="btn ghost" onclick="adv('${o.id}','SERVED')">Consegnato</button>`:''}
+        ${o.status==='SERVED'?`<button class="btn ghost" onclick="pay('${o.id}')">Incassa</button>`:''}
+      </div></div>
+    </div>`).join(''):'<p class="muted">Nessuna comanda attiva.</p>';
+}
+function adv(id,s){const o=MYORDERS.find(x=>x.id===id);o.status=s;renderOrders()}
+function pay(id){const o=MYORDERS.find(x=>x.id===id);o.status='PAID';const t=TABLES.find(t=>t.code===o.table);if(t){t.state='FREE';t.tot=0}renderOrders();renderTables();toast('Tavolo '+o.table+' pagato e liberato')}
+
+// ---- Turni ----
+const WEEK=[['Lun','09–15'],['Mar','17–23'],['Mer','riposo'],['Gio','09–15'],['Ven','17–24'],['Sab','12–24'],['Dom','riposo']];
+const TODAY=3; // Gio
+function renderWeek(){
+  document.getElementById('week').innerHTML=WEEK.map(([d,h],i)=>`<div class="day ${h==='riposo'?'off':''} ${i===TODAY?'today':''}"><div class="d">${d}</div><div class="h">${h==='riposo'?'—':h}</div></div>`).join('');
+  const hrs=WEEK.reduce((s,[,h])=>{if(h==='riposo')return s;const[a,b]=h.split('–').map(x=>parseInt(x));return s+(b-a)},0);
+  document.getElementById('hoursTot').textContent=hrs+' h';
+  document.getElementById('nextShift').textContent='Ven 17:00 – 24:00 (Sala)';
+  document.getElementById('shiftNote').textContent='Il turno di Sabato è stato esteso a 12:00–24:00 dal proprietario. Confermi disponibilità in chat.';
+}
+let clockedIn=false;
+function toggleClock(){clockedIn=!clockedIn;document.getElementById('clockBtn').textContent=clockedIn?'Timbra uscita':'Timbra entrata';toast(clockedIn?'Entrata timbrata alle '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}):'Uscita timbrata')}
+
+// ---- Chat ----
+const CHANS=['#generale','#sala','#bar','#cucina','Proprietario'];
+let curChan=0;
+const CHAT={
+  '#generale':[['Anna','sala','Buongiorno team! Oggi tutto esaurito a pranzo 💪',0,'09:02'],['Luca','cucina','Ricevuto, prepariamo gli impasti extra',0,'09:05'],['Proprietario','owner','Ottimo lavoro ieri sera, incasso record 🎉',1,'09:10']],
+  '#sala':[['Anna','sala','Marco, copri tu il dehors?',0,'11:20'],['Marco','me','Sì ci penso io',1,'11:21']],
+  '#bar':[['Giulia','bar','Finito il prosecco, riordino fatto?',0,'10:15']],
+  '#cucina':[['Luca','cucina','Mozzarella in esaurimento',0,'12:40']],
+  'Proprietario':[['Proprietario','owner','Marco, confermi il turno esteso di sabato?',1,'08:30']],
+};
+function renderChans(){document.getElementById('chans').innerHTML=CHANS.map((c,i)=>`<button class="${i===curChan?'on':''}" onclick="curChan=${i};renderChans();renderMsgs()">${c}</button>`).join('')}
+function renderMsgs(){
+  const list=CHAT[CHANS[curChan]]||[];
+  document.getElementById('msgs').innerHTML=list.map(([a,role,txt,mine,t])=>`
+    <div class="msg ${mine?'me':'them'} ${role==='owner'?'owner':''}">
+      ${!mine?`<div class="a">${a}${role==='owner'?' 👑':''}</div>`:''}${txt}<div class="t">${t}</div></div>`).join('');
+  document.getElementById('msgs').scrollTop=1e9;
+}
+function send(){const el=document.getElementById('msgInput');const v=el.value.trim();if(!v)return;
+  (CHAT[CHANS[curChan]]=CHAT[CHANS[curChan]]||[]).push([ME,'me',v,1,new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})]);
+  el.value='';renderMsgs();
+  setTimeout(()=>{CHAT[CHANS[curChan]].push(['Anna','sala','👍',0,new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})]);if(CHANS[curChan]===CHANS[curChan])renderMsgs()},1600);
+}
+
+// ---- Notifiche ----
+const NOTIFS=[
+  ['📅','Turno esteso','Sabato ora 12:00–24:00. Conferma disponibilità.','5 min fa'],
+  ['💬','Messaggio dal Proprietario','«Confermi il turno esteso di sabato?»','8 min fa'],
+  ['💶','Rimborso approvato','Il tuo acquisto (ghiaccio + limoni, €18,40) è stato approvato in cassa.','1 h fa'],
+];
+function renderNotifs(){document.getElementById('notifs').innerHTML=NOTIFS.map(([ic,t,b,tm])=>`<div class="notif"><div class="ic">${ic}</div><div><b>${t}</b><div class="muted">${b}</div><div class="t">${tm}</div></div></div>`).join('')}
+
+// ---- Nav ----
+function go(v){
+  document.querySelectorAll('main section').forEach(s=>s.classList.add('hide'));
+  document.getElementById('view-'+v).classList.remove('hide');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='notif'){document.getElementById('notifBadge').style.display='none'}
+  window.scrollTo(0,0);
+}
+function toast(msg){const d=document.createElement('div');d.textContent=msg;d.style.cssText='position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#12141d;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.3)';document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+
+renderTables();renderOrders();renderWeek();renderChans();renderMsgs();renderNotifs();
+// aggiornamento tempi tavoli
+setInterval(()=>{TABLES.forEach(t=>{if(t.state==='OCCUPIED')t.since++});renderTables()},60000);
+</script>
+</body>
+</html>

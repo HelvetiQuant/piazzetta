@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>La Piazzetta — Dashboard Proprietario</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#fff; --ink:#12141d; --muted:#6b7280; --line:#e6e8ef;
+    --brand:#1a1a2e; --accent:#e8590c; --green:#12805c; --amber:#b45309; --red:#c0392b;
+    --bar:#2563eb; --kitchen:#e8590c; --radius:14px; --shadow:0 1px 3px rgba(18,20,29,.08),0 8px 24px rgba(18,20,29,.05);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--brand);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:10}
+  header .logo{font-weight:800;letter-spacing:.5px}
+  header .logo span{color:var(--accent)}
+  header .venue{font-size:13px;opacity:.8}
+  header .spacer{flex:1}
+  header .live{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.9}
+  .dot{width:8px;height:8px;border-radius:50%;background:#2ecc71;box-shadow:0 0 0 0 rgba(46,204,113,.6);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(46,204,113,.5)}70%{box-shadow:0 0 0 8px rgba(46,204,113,0)}100%{box-shadow:0 0 0 0 rgba(46,204,113,0)}}
+  main{max-width:1240px;margin:0 auto;padding:20px 24px 60px}
+  .row{display:grid;gap:16px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .kpi{padding:16px 18px}
+  .kpi .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .kpi .value{font-size:28px;font-weight:800;margin-top:6px;line-height:1}
+  .kpi .delta{font-size:12px;margin-top:8px;font-weight:600}
+  .up{color:var(--green)} .down{color:var(--red)}
+  .grid-2{grid-template-columns:2fr 1fr}
+  .grid-3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:900px){.grid-2,.grid-3{grid-template-columns:1fr}}
+  .panel{padding:18px}
+  .panel h3{margin:0 0 2px;font-size:15px}
+  .panel .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+  .pill.bar{background:#e0ecff;color:var(--bar)} .pill.kit{background:#ffe8d6;color:var(--kitchen)}
+  .alert{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:#fff5f2;border:1px solid #ffd9c9;margin-bottom:8px}
+  .alert .q{font-weight:700;color:var(--red)}
+  .bars{display:flex;align-items:flex-end;gap:6px;height:120px;margin-top:6px}
+  .bars .b{flex:1;background:linear-gradient(180deg,var(--bar),#60a5fa);border-radius:6px 6px 0 0;position:relative;min-height:4px;transition:height .4s}
+  .bars .b span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted)}
+  .bars .lab{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted)}
+  .foot{color:var(--muted);font-size:12px;margin-top:8px}
+  .tabs{display:flex;gap:8px;margin:0 0 16px}
+  .tabs button{border:1px solid var(--line);background:#fff;padding:7px 14px;border-radius:999px;cursor:pointer;font-size:13px;color:var(--muted)}
+  .tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">La <span>Piazzetta</span></div>
+  <div class="venue">Bar & Tavola Calda · Dashboard Proprietario</div>
+  <div class="spacer"></div>
+  <div class="tabs" style="margin:0">
+    <button data-range="today" class="on">Oggi</button>
+    <button data-range="week">7 giorni</button>
+    <button data-range="month">Mese</button>
+  </div>
+  <div class="live"><span class="dot"></span> aggiornato <span id="clock"></span></div>
+</header>
+
+<main>
+  <div class="row kpis" id="kpis"></div>
+
+  <div class="row grid-2" style="margin-bottom:16px">
+    <div class="card panel">
+      <h3>Incassi</h3>
+      <div class="sub" id="revSub">Andamento della giornata per fascia oraria</div>
+      <div class="bars" id="revBars" style="margin-top:22px"></div>
+      <div class="foot" id="revFoot"></div>
+    </div>
+    <div class="card panel">
+      <h3>Mix vendite</h3>
+      <div class="sub">Bar vs Tavola calda</div>
+      <div id="donut"></div>
+      <div class="legend">
+        <span><i style="background:var(--bar)"></i>Bar</span>
+        <span><i style="background:var(--kitchen)"></i>Tavola calda</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row grid-3" style="margin-bottom:16px">
+    <div class="card panel" style="grid-column:span 2">
+      <h3>Prodotti più venduti</h3>
+      <div class="sub">Per ricavo nel periodo selezionato</div>
+      <table id="topProducts"><thead><tr><th>Prodotto</th><th>Reparto</th><th class="num">Pezzi</th><th class="num">Ricavo</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card panel">
+      <h3>Scorte sotto soglia</h3>
+      <div class="sub">Riordino consigliato</div>
+      <div id="lowStock"></div>
+    </div>
+  </div>
+
+  <div class="row grid-3">
+    <div class="card panel">
+      <h3>Sala in tempo reale</h3>
+      <div class="sub">Occupazione tavoli</div>
+      <div id="tables"></div>
+    </div>
+    <div class="card panel">
+      <h3>Tempi di preparazione</h3>
+      <div class="sub">Mediana ordine → pronto</div>
+      <div id="prep"></div>
+    </div>
+    <div class="card panel">
+      <h3>Personale in turno</h3>
+      <div class="sub">Costo lavoro stimato oggi</div>
+      <div id="staff"></div>
+    </div>
+  </div>
+  <h3 style="margin:26px 4px 12px">Forniture, pagamenti & cassa <span style="font-size:11px;font-weight:700;background:#ede9fe;color:#6d28d9;padding:2px 8px;border-radius:999px;vertical-align:middle">AI</span></h3>
+  <div class="row grid-3" style="margin-bottom:16px">
+    <div class="card panel">
+      <h3>Riordino automatico AI</h3>
+      <div class="sub">Proposte da previsione consumi</div>
+      <div id="reorder"></div>
+    </div>
+    <div class="card panel">
+      <h3>Ordini a fornitori</h3>
+      <div class="sub">Ciclo bozza → inviato → ricevuto</div>
+      <div id="po"></div>
+    </div>
+    <div class="card panel">
+      <h3>Debiti fornitori & pagamenti</h3>
+      <div class="sub">Cash / banca · scadenzario</div>
+      <div id="payables"></div>
+    </div>
+  </div>
+
+  <div class="row grid-2" style="margin-bottom:16px">
+    <div class="card panel">
+      <h3>Cassa dipendenti — acquisti on-the-go</h3>
+      <div class="sub">Piccola cassa per acquisti materiali/forniture al volo, con notifica al proprietario</div>
+      <div id="pettycash"></div>
+    </div>
+    <div class="card panel">
+      <h3>Crediti & debiti</h3>
+      <div class="sub">Saldo netto verso clienti e fornitori</div>
+      <div id="ledger"></div>
+    </div>
+  </div>
+
+  <p class="foot">Dati dimostrativi. Collega l'API reale impostando <code>API_BASE</code> e un token: KPI da <code>/orders-tables</code>, <code>/stats</code>, <code>/inventory/low-stock</code>, <code>/me/entitlements</code>; riordino AI da <code>/suppliers/reorder-proposals/ai</code>; ordini d'acquisto da <code>/suppliers/purchase-orders</code>. <b>Pagamenti fornitori, scadenzario debiti e cassa dipendenti</b> richiedono il nuovo modulo backend <code>cash-treasury</code> (da costruire).</p>
+</main>
+
+<script>
+/* ====== Aggancio API reale (opzionale) ======
+   Imposta API_BASE e TOKEN per passare dai dati demo a quelli reali.
+   Endpoint disponibili nel backend La Piazzetta:
+     GET /api/v1/orders-tables/board            (comande live per postazione)
+     GET /api/v1/orders-tables/orders?status=   (ordini)
+     GET /api/v1/stats/prep-time                (tempi preparazione)
+     GET /api/v1/inventory/low-stock            (scorte basse)
+     GET /api/v1/me/entitlements                (moduli attivi / paywall)
+*/
+const API_BASE = null; // es. 'http://localhost:3000/api/v1'
+const TOKEN = null;
+
+const euro = c => '€' + (c/100).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tick = () => document.getElementById('clock').textContent = new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+tick(); setInterval(tick,30000);
+
+// ---- Dati demo (deterministici per fascia) ----
+const DEMO = {
+  today:{ revenueCents: 184250, checks: 96, avgCents: 1919, covers: 148, orders: 112, prepMedianSec: 312, tableTurn: 3.1, laborCents: 38000,
+    hourly:[ ['08',6200],['09',9800],['10',7400],['11',10200],['12',24800],['13',31200],['14',15600],['17',12400],['18',18900],['19',22600],['20',14950],['21',9500] ],
+    mix:{bar:61,kitchen:39},
+    top:[['Spritz','bar',48,33600],['Panino Piazzetta','kit',37,25900],['Caffè','bar',210,25200],['Pizza Margherita','kit',22,17600],['Birra media','bar',31,18600]],
+    low:[['Prosecco Extra Dry',3,'bottiglie'],['Farina 00',8,'kg'],['Aperol',2,'bottiglie'],['Caffè in grani',5,'kg']],
+    tables:{free:9,occupied:14,total:23},
+    staff:[['Sala','2 camerieri'],['Bar','1 barista'],['Cucina','2 cuochi']] },
+  week:{ revenueCents: 1246800, checks: 642, avgCents: 1942, covers: 990, orders: 731, prepMedianSec: 298, tableTurn: 3.4, laborCents: 268000,
+    hourly:[ ['Lun',148250],['Mar',162400],['Mer',171900],['Gio',184600],['Ven',231400],['Sab',248900],['Dom',99350] ],
+    mix:{bar:58,kitchen:42},
+    top:[['Spritz','bar',312,218400],['Pizza Margherita','kit',196,156800],['Caffè','bar',1440,172800],['Panino Piazzetta','kit',214,149800],['Tagliere','kit',88,158400]],
+    low:[['Prosecco Extra Dry',3,'bottiglie'],['Aperol',2,'bottiglie']],
+    tables:{free:9,occupied:14,total:23},
+    staff:[['Sala','2 camerieri'],['Bar','1 barista'],['Cucina','2 cuochi']] },
+  month:{ revenueCents: 5218400, checks: 2710, avgCents: 1925, covers: 4180, orders: 3090, prepMedianSec: 305, tableTurn: 3.3, laborCents: 1120000,
+    hourly:[ ['S1',1180000],['S2',1246800],['S3',1298600],['S4',1493000] ],
+    mix:{bar:59,kitchen:41},
+    top:[['Spritz','bar',1290,903000],['Caffè','bar',6100,732000],['Pizza Margherita','kit',820,656000],['Panino Piazzetta','kit',910,637000],['Birra media','bar',780,468000]],
+    low:[['Farina 00',8,'kg']],
+    tables:{free:9,occupied:14,total:23},
+    staff:[['Sala','2 camerieri'],['Bar','1 barista'],['Cucina','2 cuochi']] },
+};
+
+function kpiCard(label,value,delta,dir){
+  return `<div class="card kpi"><div class="label">${label}</div><div class="value">${value}</div>${
+    delta?`<div class="delta ${dir}">${dir==='up'?'▲':'▼'} ${delta}</div>`:''}</div>`;
+}
+
+function render(range){
+  const d = DEMO[range];
+  document.getElementById('kpis').innerHTML =
+    kpiCard('Incasso', euro(d.revenueCents), '8,4% vs prec.', 'up') +
+    kpiCard('Scontrino medio', euro(d.avgCents), '1,2%', 'up') +
+    kpiCard('Scontrini', d.checks, null) +
+    kpiCard('Coperti', d.covers, '3,0%', 'up') +
+    kpiCard('Ordini', d.orders, null) +
+    kpiCard('Tempo medio prep.', Math.round(d.prepMedianSec/60)+'m '+(d.prepMedianSec%60)+'s', '11s', 'down') +
+    kpiCard('Rotazione tavoli', d.tableTurn.toFixed(1)+'×', null) +
+    kpiCard('Costo lavoro', euro(d.laborCents), (100*d.laborCents/d.revenueCents).toFixed(0)+'% incasso', 'down');
+
+  // Incassi bars
+  const max = Math.max(...d.hourly.map(h=>h[1]));
+  document.getElementById('revBars').innerHTML = d.hourly.map(([l,v])=>
+    `<div class="b" style="height:${Math.max(4,100*v/max)}%"><span>${euro(v).replace('€','').split(',')[0]}</span><div class="lab">${l}</div></div>`).join('');
+  document.getElementById('revFoot').textContent = 'Picco: '+euro(max)+' · totale periodo '+euro(d.revenueCents);
+  document.getElementById('revSub').textContent = range==='today'?'Per fascia oraria':range==='week'?'Per giorno':'Per settimana';
+
+  // Donut mix
+  const bar=d.mix.bar, r=54, c=2*Math.PI*r, off=c*(1-bar/100);
+  document.getElementById('donut').innerHTML = `
+    <svg viewBox="0 0 140 140" width="160" height="160" style="display:block;margin:6px auto">
+      <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--kitchen)" stroke-width="20"/>
+      <circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--bar)" stroke-width="20"
+        stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 70 70)" stroke-linecap="butt"/>
+      <text x="70" y="66" text-anchor="middle" font-size="22" font-weight="800">${bar}%</text>
+      <text x="70" y="84" text-anchor="middle" font-size="11" fill="#6b7280">Bar</text>
+    </svg>`;
+
+  // Top products
+  document.querySelector('#topProducts tbody').innerHTML = d.top.map(([n,dep,q,rev])=>
+    `<tr><td>${n}</td><td><span class="pill ${dep}">${dep==='bar'?'Bar':'Cucina'}</span></td><td class="num">${q}</td><td class="num">${euro(rev)}</td></tr>`).join('');
+
+  // Low stock
+  document.getElementById('lowStock').innerHTML = d.low.length? d.low.map(([n,q,u])=>
+    `<div class="alert"><span>${n}</span><span class="q">${q} ${u}</span></div>`).join('')
+    : '<p class="foot">Nessuna scorta sotto soglia.</p>';
+
+  // Tables
+  const t=d.tables;
+  document.getElementById('tables').innerHTML =
+    `<div style="font-size:30px;font-weight:800">${t.occupied}/${t.total}</div>
+     <div class="foot">tavoli occupati · ${t.free} liberi</div>
+     <div class="bars" style="height:16px;margin-top:12px"><div class="b" style="height:100%;flex:${t.occupied};background:var(--accent)"></div><div class="b" style="height:100%;flex:${t.free};background:#dbe0ea"></div></div>`;
+
+  // Prep
+  document.getElementById('prep').innerHTML =
+    `<div style="font-size:30px;font-weight:800">${Math.round(d.prepMedianSec/60)}m ${d.prepMedianSec%60}s</div>
+     <div class="foot">mediana ordine→pronto</div>
+     <table style="margin-top:10px"><tr><td>Bar</td><td class="num">2m 10s</td></tr><tr><td>Cucina</td><td class="num">8m 40s</td></tr></table>`;
+
+  // Staff
+  document.getElementById('staff').innerHTML =
+    `<div style="font-size:30px;font-weight:800">${euro(d.laborCents)}</div>
+     <div class="foot">costo lavoro stimato</div>
+     <table style="margin-top:10px">${d.staff.map(([a,b])=>`<tr><td>${a}</td><td class="num">${b}</td></tr>`).join('')}</table>`;
+}
+
+// ---- Forniture, pagamenti & cassa (demo) ----
+const SUPPLY = {
+  reorder:[['Prosecco Extra Dry','Cantine Venete',6,'conf.',7200],['Aperol','Distribuzione Nord',4,'bott.',4800],['Farina 00','Molino Rossi',10,'kg',1500]],
+  po:[['#PO-241','Molino Rossi','RICEVUTO',18400],['#PO-242','Cantine Venete','INVIATO',7200],['#PO-243','Caffè Aurora','BOZZA',9600]],
+  payables:[['Cantine Venete',7200,'5 gg','banca'],['Caffè Aurora',9600,'12 gg','banca'],['Molino Rossi',0,'saldato','cash']],
+  petty:[['Marco (barista)','Ghiaccio + limoni','Metro',1840,'approvato'],['Giulia (sala)','Tovaglioli','Cash&Carry',2210,'in attesa'],['Luca (cucina)','Mozzarella extra','Fornitore locale',3500,'approvato']],
+};
+const badge=(s)=>{const m={RICEVUTO:['#e6f6ef','var(--green)'],INVIATO:['#e0ecff','var(--bar)'],BOZZA:['#f1f2f6','#6b7280'],'in attesa':['#fff5e6','var(--amber)'],approvato:['#e6f6ef','var(--green)']}[s]||['#f1f2f6','#6b7280'];return `<span class="pill" style="background:${m[0]};color:${m[1]}">${s}</span>`};
+
+function renderSupply(){
+  document.getElementById('reorder').innerHTML =
+    `<table><thead><tr><th>Articolo</th><th>Fornitore</th><th class="num">Q.tà</th><th class="num">Costo</th></tr></thead><tbody>`+
+    SUPPLY.reorder.map(([a,f,q,u,c])=>`<tr><td>${a}</td><td style="color:var(--muted)">${f}</td><td class="num">${q} ${u}</td><td class="num">${euro(c)}</td></tr>`).join('')+
+    `</tbody></table><div class="foot" style="margin-top:8px">Totale proposto: <b>${euro(SUPPLY.reorder.reduce((s,x)=>s+x[4],0))}</b> · <a href="#" style="color:var(--accent)">Genera ordini</a></div>`;
+
+  document.getElementById('po').innerHTML =
+    `<table><tbody>`+SUPPLY.po.map(([n,f,s,c])=>`<tr><td>${n}<div style="font-size:11px;color:var(--muted)">${f}</div></td><td>${badge(s)}</td><td class="num">${euro(c)}</td></tr>`).join('')+`</tbody></table>`;
+
+  document.getElementById('payables').innerHTML =
+    `<table><tbody>`+SUPPLY.payables.map(([f,c,due,m])=>`<tr><td>${f}<div style="font-size:11px;color:var(--muted)">scad. ${due} · ${m}</div></td><td class="num" style="font-weight:700;color:${c>0?'var(--red)':'var(--green)'}">${c>0?euro(c):'saldato'}</td></tr>`).join('')+`</tbody></table>`+
+    `<div class="foot" style="margin-top:8px">Debito totale: <b>${euro(SUPPLY.payables.reduce((s,x)=>s+x[1],0))}</b></div>`;
+
+  document.getElementById('pettycash').innerHTML =
+    `<table><thead><tr><th>Dipendente</th><th>Acquisto</th><th class="num">Importo</th><th>Stato</th></tr></thead><tbody>`+
+    SUPPLY.petty.map(([d,a,neg,c,s])=>`<tr><td>${d}</td><td>${a}<div style="font-size:11px;color:var(--muted)">${neg}</div></td><td class="num">${euro(c)}</td><td>${badge(s)}</td></tr>`).join('')+
+    `</tbody></table><div class="foot" style="margin-top:8px">Fondo cassa dipendenti: <b>${euro(15000)}</b> · speso oggi ${euro(SUPPLY.petty.reduce((s,x)=>s+x[3],0))} · 🔔 1 richiesta in attesa di approvazione</div>`;
+
+  const clientiCredit=124300, fornitoriDebt=SUPPLY.payables.reduce((s,x)=>s+x[1],0);
+  document.getElementById('ledger').innerHTML =
+    `<div class="row grid-3" style="grid-template-columns:1fr 1fr 1fr">
+      <div><div class="foot">Crediti da clienti</div><div style="font-size:24px;font-weight:800;color:var(--green)">${euro(clientiCredit)}</div></div>
+      <div><div class="foot">Debiti a fornitori</div><div style="font-size:24px;font-weight:800;color:var(--red)">${euro(fornitoriDebt)}</div></div>
+      <div><div class="foot">Saldo netto</div><div style="font-size:24px;font-weight:800">${euro(clientiCredit-fornitoriDebt)}</div></div>
+    </div>`;
+}
+renderSupply();
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); render(b.dataset.range);
+});
+render('today');
+</script>
+</body>
+</html>

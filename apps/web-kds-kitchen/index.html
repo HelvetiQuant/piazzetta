@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KDS Cucina — La Piazzetta</title>
+<style>
+  :root{ --bg:#0f0d0a; --panel:#1c1712; --panel2:#241d16; --ink:#f6f1ea; --muted:#a79684; --line:#3a2f24;
+    --accent:#e8590c; --green:#22c55e; --amber:#f59e0b; --red:#ef4444; --radius:12px; }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+  header{background:var(--panel);border-bottom:2px solid var(--accent);padding:12px 20px;display:flex;align-items:center;gap:16px}
+  header .title{font-weight:800;font-size:18px}
+  header .title b{color:var(--accent)}
+  header .spacer{flex:1}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;text-align:center;min-width:70px}
+  .stat .n{font-size:20px;font-weight:800;line-height:1}
+  .stat .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px}
+  .btn:hover{border-color:var(--accent)}
+  .cols{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px;overflow:hidden}
+  .col{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden}
+  .col h2{margin:0;padding:12px 14px;font-size:14px;text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+  .col h2 .c{color:var(--muted)}
+  .list{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px}
+  .ticket{background:var(--panel2);border:1px solid var(--line);border-left:5px solid var(--green);border-radius:10px;padding:10px 12px;animation:in .25s ease}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .ticket.amber{border-left-color:var(--amber)} .ticket.red{border-left-color:var(--red);animation:flash 1.4s infinite}
+  @keyframes flash{50%{background:#2a1712}}
+  .ticket .top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .ticket .tbl{font-weight:800}
+  .ticket .age{font-variant-numeric:tabular-nums;font-weight:700}
+  .age.green{color:var(--green)} .age.amber{color:var(--amber)} .age.red{color:var(--red)}
+  .items{list-style:none;margin:0 0 10px;padding:0}
+  .items li{display:flex;justify-content:space-between;padding:3px 0;font-size:15px}
+  .items li .q{color:var(--accent);font-weight:800;margin-right:8px}
+  .items li .note{font-size:12px;color:var(--amber)}
+  .items li.done{opacity:.4;text-decoration:line-through}
+  .act{display:flex;gap:8px}
+  .act button{flex:1;border:none;border-radius:8px;padding:9px;font-weight:700;cursor:pointer;font-size:13px}
+  .primary{background:var(--accent);color:#fff} .ok{background:var(--green);color:#04210f} .ghost{background:var(--panel);color:var(--muted);border:1px solid var(--line)}
+  .empty{color:var(--muted);text-align:center;padding:30px 10px;font-size:13px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;margin-right:6px;animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="title">KDS <b>Cucina</b> · Tavola Calda · La Piazzetta</div>
+  <div class="spacer"></div>
+  <div class="stat"><div class="n" id="cIn">0</div><div class="l">In arrivo</div></div>
+  <div class="stat"><div class="n" id="cPrep">0</div><div class="l">In prep.</div></div>
+  <div class="stat"><div class="n" id="cReady">0</div><div class="l">Pronti</div></div>
+  <div class="stat"><div class="n" id="avg">0m</div><div class="l">Attesa media</div></div>
+  <button class="btn" id="sound">🔔 Suono: ON</button>
+  <span style="font-size:12px;color:var(--muted)"><span class="dot"></span>live · <span id="rc">10</span>s</span>
+</header>
+<div class="cols">
+  <div class="col"><h2>In arrivo <span class="c" id="h1">0</span></h2><div class="list" id="col-SENT"></div></div>
+  <div class="col"><h2>In preparazione <span class="c" id="h2">0</span></h2><div class="list" id="col-IN_PREPARATION"></div></div>
+  <div class="col"><h2>Pronti al pass <span class="c" id="h3">0</span></h2><div class="list" id="col-READY"></div></div>
+</div>
+<audio id="ding" src="data:audio/wav;base64,UklGRl9vAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA="></audio>
+<script>
+/* Aggancio API reale: GET /api/v1/orders-tables/board?station=TAVOLA_CALDA
+   Avanzamento: PATCH /api/v1/orders-tables/order-items/:id/status */
+const STATION='TAVOLA_CALDA'; const API_BASE=null; const TOKEN=null; const REFRESH=10;
+let soundOn=true;
+document.getElementById('sound').onclick=e=>{soundOn=!soundOn;e.target.textContent='🔔 Suono: '+(soundOn?'ON':'OFF')};
+
+let seq=200;
+function mk(tbl,mins,status,items){return{id:++seq,table:tbl,placedAt:Date.now()-mins*60000,status,items:items.map((x,i)=>({id:seq*10+i,name:x[0],qty:x[1],note:x[2]||'',done:!!x[3]}))}}
+let ORDERS=[
+  mk('Tavolo 4',2,'SENT',[['Pizza Margherita',2],['Panino Piazzetta',1,'senza cipolla']]),
+  mk('Tavolo 9',5,'SENT',[['Lasagna',2],['Insalata mista',1]]),
+  mk('Tavolo 2',9,'IN_PREPARATION',[['Pizza Diavola',1],['Patatine',2]]),
+  mk('Tavolo 6',16,'IN_PREPARATION',[['Tagliere misto',1],['Bruschette',3]]),
+  mk('Tavolo 7',3,'READY',[['Toast',2]]),
+];
+const NEXT={SENT:'IN_PREPARATION',IN_PREPARATION:'READY',READY:'SERVED'};
+const LABEL={SENT:'Prendi in carico',IN_PREPARATION:'Pronto',READY:'Consegnato'};
+const ageClass=m=>m<8?'green':m<15?'amber':'red'; // cucina: soglie più ampie
+
+function fmtAge(ms){const m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60;return m+':'+String(s).padStart(2,'0')}
+
+function render(){
+  ['SENT','IN_PREPARATION','READY'].forEach(st=>{
+    const box=document.getElementById('col-'+st);
+    const list=ORDERS.filter(o=>o.status===st).sort((a,b)=>a.placedAt-b.placedAt);
+    box.innerHTML = list.length? list.map(o=>{
+      const mins=(Date.now()-o.placedAt)/60000, ac=ageClass(mins);
+      return `<div class="ticket ${ac==='green'?'':ac}">
+        <div class="top"><span class="tbl">${o.table}</span><span class="age ${ac}">${fmtAge(Date.now()-o.placedAt)}</span></div>
+        <ul class="items">${o.items.map(it=>`<li class="${it.done?'done':''}" onclick="toggle(${o.id},${it.id})"><span><span class="q">${it.qty}×</span>${it.name}${it.note?` <span class="note">— ${it.note}</span>`:''}</span></li>`).join('')}</ul>
+        <div class="act">
+          ${st!=='SENT'?`<button class="ghost" onclick="back(${o.id})">◀</button>`:''}
+          <button class="${st==='READY'?'ok':'primary'}" onclick="advance(${o.id})">${LABEL[st]}</button>
+        </div></div>`}).join('') : '<div class="empty">Nessuna comanda</div>';
+  });
+  const n={SENT:0,IN_PREPARATION:0,READY:0}; ORDERS.forEach(o=>n[o.status]!==undefined&&n[o.status]++);
+  cIn.textContent=n.SENT; cPrep.textContent=n.IN_PREPARATION; cReady.textContent=n.READY;
+  h1.textContent=n.SENT; h2.textContent=n.IN_PREPARATION; h3.textContent=n.READY;
+  const arr=ORDERS.filter(o=>o.status!=='SERVED'); avg.textContent=(arr.length?Math.round(arr.reduce((s,o)=>s+(Date.now()-o.placedAt)/60000,0)/arr.length):0)+'m';
+}
+window.toggle=(oid,iid)=>{const o=ORDERS.find(x=>x.id===oid);const it=o.items.find(x=>x.id===iid);it.done=!it.done;render()};
+window.advance=(oid)=>{const o=ORDERS.find(x=>x.id===oid);o.status=NEXT[o.status];if(o.status==='SERVED')setTimeout(()=>{ORDERS=ORDERS.filter(x=>x.id!==oid);render()},400);render()};
+window.back=(oid)=>{const o=ORDERS.find(x=>x.id===oid);const p={IN_PREPARATION:'SENT',READY:'IN_PREPARATION'};o.status=p[o.status]||o.status;render()};
+
+setInterval(()=>{
+  if(Math.random()<0.3){const tbls=['Tavolo 1','Tavolo 3','Tavolo 5','Tavolo 8','Dehors 1'];
+    const menu=[['Pizza Margherita',1],['Panino Piazzetta',1],['Lasagna',1],['Insalata mista',1],['Patatine',2]];
+    ORDERS.push(mk(tbls[Math.floor(Math.random()*tbls.length)],0,'SENT',[menu[Math.floor(Math.random()*menu.length)]]));
+    if(soundOn){try{document.getElementById('ding').play()}catch(e){}}
+  }
+},11000);
+let rc=REFRESH;setInterval(()=>{rc--;if(rc<=0)rc=REFRESH;document.getElementById('rc').textContent=rc},1000);
+setInterval(render,1000);
+render();
+</script>
+</body>
+</html>
