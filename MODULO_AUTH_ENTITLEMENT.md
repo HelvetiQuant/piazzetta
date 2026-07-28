@@ -1,63 +1,236 @@
-# Moduli Auth, Coda ed Entitlement (v0.8)
+// Client API condiviso della dashboard proprietario.
+const API = (import.meta.env.VITE_API_URL as string | undefined) || '/api/v1';
 
-Tre blocchi di allineamento al changelog di progetto, tutti senza nuove
-dipendenze (crypto nativo) o con adapter pluggabili (coda/cache).
+// In dev usiamo gli header dev-auth con ruolo OWNER (accesso completo).
+const HEADERS = {
+  'content-type': 'application/json',
+  'x-venue-id': 'venue_piazzetta',
+  'x-user-id': 'u_owner',
+  'x-user-roles': 'OWNER',
+};
 
-## 1. Auth — JWT reale (`src/auth/`)
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API}${path}`, { ...init, headers: { ...HEADERS, ...(init?.headers ?? {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as any).error || `Errore ${res.status}`);
+  return data as T;
+}
 
-- `jwt.util.ts` — firma/verifica **JWT HS256** con `crypto` nativo; claims
-  `{ sub, venueId, roles, iat, exp }`; confronto firma in tempo costante.
-- `password.util.ts` — hashing password e **PIN** con `scrypt` (salt per record);
-  refresh token salvati solo come **SHA-256** (mai in chiaro).
-- `auth.service.ts` — `loginWithPassword`, `loginWithPin` (device condivisi),
-  `refresh` con **rotazione** (revoca il vecchio), `revoke` (logout), `verifyAccess`.
-- `auth.middleware.ts` — guard **reale**: verifica il Bearer e popola `req.devUser`;
-  fuori produzione accetta ancora gli header dev per i test locali. La forma di
-  `req.devUser` è invariata → i moduli a valle non cambiano.
-- `auth.routes.ts` — `POST /auth/login`, `/auth/login-pin`, `/auth/refresh`, `/auth/logout`.
-- Schema: `User.passwordHash`, modello `RefreshToken` (+ migration).
+// ---- Tipi ----
+export type Station = 'BAR' | 'TAVOLA_CALDA';
 
-## 2. Coda job — BullMQ-ready (`src/queue/`)
+export interface BoardItem {
+  id: string;
+  name: string;
+  quantity: number;
+  station: Station;
+  status: string;
+}
+export interface BoardOrder {
+  id: string;
+  table: string;
+  status: string;
+  placedAt: string;
+  waitingSec: number;
+  items: BoardItem[];
+}
+export interface Board {
+  BAR: BoardOrder[];
+  TAVOLA_CALDA: BoardOrder[];
+}
 
-- `queue.ts` — interfaccia `Queue` + **driver in-memory** con retry/backoff
-  (stesso backoff dell'AiService) e dead-letter su log. Default per dev/test.
-- `bullmq.adapter.ts` — adapter **BullMQ/Redis** drop-in, caricato in modo *lazy*
-  solo se `REDIS_URL` è impostata e il pacchetto è installato: l'app resta
-  eseguibile anche senza Redis. Attivazione: `await tryEnableBullmq()` in `index.ts`.
+export interface Summary {
+  count: number;
+  avgSec: number | null;
+  medianSec: number | null;
+  p90Sec: number | null;
+  minSec: number | null;
+  maxSec: number | null;
+}
+export interface GroupStats {
+  key: string;
+  label: string;
+  station?: string;
+  queue: Summary;
+  prep: Summary;
+  stationTotal: Summary;
+}
+export interface PrepStats {
+  range: { from: string; to: string };
+  groupBy: 'station' | 'category' | 'product';
+  station: string;
+  groups: GroupStats[];
+  delivery: Summary;
+  byStation: { station: Station; stationTotal: Summary }[];
+}
 
-## 3. Entitlement & paywall (`src/entitlement/`)
+export interface Customer {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
+  balanceCents: number;
+  limitCents: number;
+  active: boolean;
+}
+export interface CreditTx {
+  id: string;
+  type: 'CHARGE' | 'PAYMENT' | 'ADJUST';
+  amountCents: number;
+  balanceAfterCents: number;
+  method?: string | null;
+  note?: string | null;
+  createdAt: string;
+}
 
-- `plans.config.ts` — piani **Start/Pro/Enterprise** e add-on (`ai-suite`,
-  `marketing`) in forma dichiarativa (unica fonte di verità del packaging).
-- `entitlement.logic.ts` — risoluzione **pura** piano+add-on → moduli/feature/limiti,
-  con verifica delle **dipendenze** degli add-on (un add-on con dipendenze mancanti
-  è rifiutato con motivazione).
-- `cache.ts` — cache con TTL e invalidazione; in-memory di default, interfaccia
-  compatibile con un adapter Redis.
-- `entitlement.service.ts` — `forVenue` (cache-aside da `Venue.plan` + `VenueAddon`)
-  e `invalidate` (da chiamare al cambio piano).
-- `entitlement.routes.ts` — `GET /me/entitlements` (paywall contestuale UI) e
-  factory `requireModule(moduleId)` per gating a livello di route (**403** con
-  `upgradeRequired`).
-- Schema: modello `VenueAddon` (+ migration).
+// ---- Endpoint ----
+export const api = {
+  board: () => req<Board>('/orders-tables/board'),
 
-Nel wiring (`index.ts`) il modulo **AI è gated** su piano/add-on: gli endpoint
-`/api/v1/ai/*` e il riordino predittivo richiedono il modulo `ai` (piano
-Enterprise o add-on `ai-suite`).
+  prepStats: (p: { groupBy?: string; station?: string; from?: string; to?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (p.groupBy) qs.set('groupBy', p.groupBy);
+    if (p.station) qs.set('station', p.station);
+    if (p.from) qs.set('from', p.from);
+    if (p.to) qs.set('to', p.to);
+    return req<PrepStats>(`/stats/prep-times?${qs.toString()}`);
+  },
 
-## Provider AI nativo
+  customers: (opts: { debtors?: boolean; q?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (opts.debtors) qs.set('debtors', 'true');
+    if (opts.q) qs.set('q', opts.q);
+    return req<{ customers: Customer[]; totalOutstandingCents: number }>(`/credit/customers?${qs.toString()}`);
+  },
+  customerDetail: (id: string) => req<{ customer: Customer; transactions: CreditTx[] }>(`/credit/customers/${id}`),
+  createCustomer: (body: Record<string, unknown>) =>
+    req<Customer>('/credit/customers', { method: 'POST', body: JSON.stringify(body) }),
+  addTransaction: (id: string, body: Record<string, unknown>) =>
+    req<{ customer: Customer; transaction: CreditTx }>(`/credit/customers/${id}/transactions`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+};
 
-Il provider **nativo di default è OpenAI** per tutti i task; Anthropic resta come
-fallback automatico e come override per singolo task (`AI_ROUTE_<TASK>=anthropic`).
+// ---- Magazzino ----
+export interface StockRow {
+  productId: string;
+  name: string;
+  category: string;
+  unit: string;
+  quantity: number;
+  reorderLevel: number;
+  parLevel: number;
+  low: boolean;
+}
+export interface Movement {
+  id: string;
+  type: string;
+  qtyDelta: number;
+  qtyAfter: number;
+  reason?: string | null;
+  createdAt: string;
+  product: { name: string; unit: string };
+}
 
-## Verifica
+// ---- Fornitori ----
+export interface Supplier {
+  id: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  active: boolean;
+  _count?: { listings: number };
+}
+export interface Listing {
+  id: string;
+  productId: string;
+  supplierSku?: string | null;
+  packSize: number;
+  packPriceCents: number;
+  leadTimeDays: number;
+  preferred: boolean;
+  product: { name: string; unit: string };
+}
+export interface ProposalLine {
+  productId: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  reorderLevel: number;
+  targetLevel: number;
+  packSize: number;
+  packs: number;
+  orderedBase: number;
+  packPriceCents: number;
+  lineCostCents: number;
+}
+export interface Proposal {
+  supplierId: string;
+  supplierName: string;
+  lines: ProposalLine[];
+  totalCents: number;
+}
 
-`tests/auth-queue-entitlement.test.mts` — **38** asserzioni a runtime: JWT
-(roundtrip/manomissione/segreto errato/scadenza), password/PIN, risoluzione
-entitlement (piani, add-on accettati/rifiutati, dipendenze), cache TTL, coda
-(processo/retry/no-op) e AuthService end-to-end con Prisma mockato (login,
-rotazione refresh, revoca).
+export interface PoItem {
+  id: string;
+  productId: string;
+  packSize: number;
+  packsOrdered: number;
+  packsReceived: number;
+  packPriceCents: number;
+  product: { name: string; unit: string };
+}
+export interface PurchaseOrder {
+  id: string;
+  status: string;
+  totalCents: number;
+  note?: string | null;
+  supplier: { name: string };
+  items: PoItem[];
+  sentAt?: string | null;
+  receivedAt?: string | null;
+  createdAt: string;
+}
 
-```
-node --experimental-strip-types --loader ./tests/ts-resolve.mjs tests/auth-queue-entitlement.test.mts
-```
+// Endpoint magazzino/fornitori (namespace separato).
+export const inv = {
+  // magazzino
+  stock: () => req<{ items: StockRow[]; lowCount: number }>('/inventory/stock'),
+  movements: (productId?: string) =>
+    req<Movement[]>(`/inventory/movements${productId ? `?productId=${productId}` : ''}`),
+  addMovement: (body: Record<string, unknown>) =>
+    req<{ productId: string; quantity: number }>('/inventory/movements', { method: 'POST', body: JSON.stringify(body) }),
+  setLevels: (productId: string, body: Record<string, unknown>) =>
+    req(`/inventory/stock/${productId}/levels`, { method: 'PATCH', body: JSON.stringify(body) }),
+  // fornitori
+  suppliers: () => req<Supplier[]>('/suppliers'),
+  createSupplier: (body: Record<string, unknown>) => req<Supplier>('/suppliers', { method: 'POST', body: JSON.stringify(body) }),
+  listings: (id: string) => req<Listing[]>(`/suppliers/${id}/listings`),
+  addListing: (id: string, body: Record<string, unknown>) =>
+    req<Listing>(`/suppliers/${id}/listings`, { method: 'POST', body: JSON.stringify(body) }),
+  reorderProposals: () =>
+    req<{ proposals: Proposal[]; unassigned: { productId: string; name: string; deficitBase: number }[] }>(
+      '/suppliers/reorder-proposals',
+    ),
+  // ordini d'acquisto
+  purchaseOrders: (status?: string) =>
+    req<PurchaseOrder[]>(`/purchase-orders${status ? `?status=${status}` : ''}`),
+  createPurchaseOrder: (body: Record<string, unknown>) =>
+    req<PurchaseOrder>('/purchase-orders', { method: 'POST', body: JSON.stringify(body) }),
+  sendPurchaseOrder: (id: string) => req<PurchaseOrder>(`/purchase-orders/${id}/send`, { method: 'POST' }),
+  cancelPurchaseOrder: (id: string) => req<PurchaseOrder>(`/purchase-orders/${id}/cancel`, { method: 'POST' }),
+  receivePurchaseOrder: (id: string, lines: { itemId: string; packs: number }[]) =>
+    req<PurchaseOrder>(`/purchase-orders/${id}/receive`, { method: 'POST', body: JSON.stringify({ lines }) }),
+};
+
+export function fmtSec(sec: number | null): string {
+  if (sec === null || sec === undefined) return '—';
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+export function fmtEuro(cents: number): string {
+  return '€ ' + (cents / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
